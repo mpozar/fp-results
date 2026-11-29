@@ -273,10 +273,10 @@ def _append_history(data: dict, games: list[dict]) -> None:
         hist = {"week": data["week"], "payouts": data["payouts"],
                 "entries": handles, "games": names, "rows": []}
     by = {e["handle"]: e for e in data["entries"]}
-    if "picks" not in hist:
-        hist["picks"] = [by[h]["picks"] for h in handles]
-    if "tb" not in hist:
-        hist["tb"] = [by[h].get("tb") for h in handles]
+    # picks/tb keep revealing (and can be re-imported) during the week; mirror
+    # the current public data.json every tick instead of freezing the first copy
+    hist["picks"] = [by[h]["picks"] for h in handles]
+    hist["tb"] = [by[h].get("tb") for h in handles]
     hist["rows"].append({
         "t": _round_tick(data["updated"]),
         "w": [by[h]["wins"] for h in handles],
