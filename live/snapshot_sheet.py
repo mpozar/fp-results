@@ -214,7 +214,12 @@ def main() -> None:
     if entries is None:
         print("no sheet configured; snapshot left untouched")
         return
-    tb_gid = out_games[-1]["gid"] if out_games else None  # latest kickoff = MNF
+    # tiebreaker game: the pool's designation (config override, e.g. week 12's
+    # NYJ@MIA on Splash) or, by default, the latest kickoff (MNF)
+    tb_name = (CONFIG.get("tb_game") or {}).get(str(week))
+    tb_gid = next((g["gid"] for g in out_games
+                   if f'{g["road"]}@{g["home"]}' == tb_name),
+                  out_games[-1]["gid"] if out_games else None)
     snap = {"week": week,
             "generated": now.isoformat(timespec="seconds"),
             "pot": CONFIG["pot"], "payouts": [float(p) for p in CONFIG["payouts"]],

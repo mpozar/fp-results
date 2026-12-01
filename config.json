@@ -15,6 +15,9 @@
     "time": "10:00"
   },
   "handles": {},
+  "tb_game": {
+    "12": "NYJ@MIA"
+  },
   "deadline_exempt": {
     "11": [
       "IND@HOU"
