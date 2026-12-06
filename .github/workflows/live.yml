@@ -70,7 +70,11 @@ jobs:
             if [ "$NEXT" -gt 0 ]; then
               if [ "$NEXT" -gt 86400 ]; then echo "next window ${NEXT}s away; chain ends"; exit 0; fi
               REM=$((END - SECONDS - 420))
-              if [ "$NEXT" -le "$REM" ]; then sleep "$NEXT"; continue; fi
+              # never sleep blind past 15 min: the sheet can gain picks
+              # mid-sleep (the post-lock import) and a long sleep misses them
+              # (2026-12-06: a 8337s sleep started 7 min before the import)
+              NAP=$NEXT; [ "$NAP" -gt 900 ] && NAP=900
+              if [ "$NAP" -le "$REM" ]; then sleep "$NAP"; continue; fi
               # longer than this job's budget: sleep the budget out, THEN hand off
               [ "$REM" -gt 60 ] && sleep "$REM"
               chain; exit 0
