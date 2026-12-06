@@ -52,6 +52,8 @@
   tr.hl td:not(.pk) { background: color-mix(in srgb, #4a7dbd 16%, transparent); }
   td.pk { font-size: .72rem; padding: 2px 4px; text-align: center; }
   th.pk { font-size: .64rem; padding: 2px 3px; text-align: center; line-height: 1.25; }
+  th.g-live { color: #b0342a; opacity: 1; }
+  .grp { border-left: 6px solid Canvas; }
   td.ok  { background: color-mix(in srgb, #2e8540 50%, transparent); }
   td.bad { background: color-mix(in srgb, #b0342a 45%, transparent); }
   .up { color: #3f9e4d; } .down { color: #c2443c; }
@@ -292,14 +294,18 @@ function renderTable() {
     const [road, home] = name.split("@");
     return rs > hs ? road : hs > rs ? home : "TIE";
   });
+  // status class per column + group boundary where the status changes
+  const gcls = hist.games.map((n, gi) =>
+    (r.g[gi][3] === 1 ? " g-live" : "") +
+    (gi > 0 && r.g[gi - 1][3] !== r.g[gi][3] ? " grp" : ""));
   document.querySelector("#tbl thead tr").innerHTML =
     `<th>#</th><th class="name">Entry</th><th>W</th>` +
-    (showP ? hist.games.map((n, gi) => `<th class="pk"${r.g[gi][3] === 1 ? ' style="color:#c2443c"' : ""}>${n.split("@").join("<br>")}</th>`).join("") : "") +
+    (showP ? hist.games.map((n, gi) => `<th class="pk${gcls[gi]}">${n.split("@").join("<br>")}</th>`).join("") : "") +
     `<th>TB</th><th>E$</th><th>P(1st)</th>`;
   const order = hist.entries.map((h, i) => i).sort((a, b) => r.ev[b] - r.ev[a] || r.w[b] - r.w[a]);
   document.querySelector("#tbl tbody").innerHTML = order.map(i => {
     const picks = showP ? hist.picks[i].map((p, gi) => {
-      let cls = "pk", sty = "";
+      let cls = "pk" + gcls[gi], sty = "";
       const [, , wp, st] = r.g[gi];
       if (p && win[gi] && win[gi] !== "TIE") cls += p === win[gi] ? " ok" : " bad";
       else if (p && st === 1 && wp != null) {
