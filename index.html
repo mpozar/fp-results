@@ -15,7 +15,8 @@
   table { border-collapse: collapse; width: 100%; font-size: .9rem; white-space: nowrap; }
   th, td { padding: 4px 7px; text-align: right; border-bottom: 1px solid color-mix(in srgb, CanvasText 15%, transparent); }
   th { font-weight: 600; opacity: .75; font-size: .76rem; vertical-align: bottom; }
-  th small { display: block; font-weight: 400; opacity: .8; }
+  th.g-live { color: #b0342a; opacity: 1; }
+  .grp { border-left: 6px solid Canvas; }
   td.name, th.name { text-align: left; }
   td.pick { text-align: center; font-size: .82rem; }
   td.ok  { background: color-mix(in srgb, #2e8540 50%, transparent); }
@@ -41,7 +42,6 @@
 </div>
 <div class="scroll"><table id="tbl"><thead><tr></tr></thead><tbody></tbody></table></div>
 <script>
-const pct = x => x >= 0.995 ? "100%" : x < 0.0005 ? "–" : (x * 100).toFixed(x < 0.095 ? 1 : 0) + "%";
 const $ = id => document.getElementById(id);
 
 function gameCols(d) {
@@ -49,15 +49,22 @@ function gameCols(d) {
   const hide = $("hideDone").checked;
   return d.games.map((g, i) => ({g, i})).filter(x => !hide || x.g.status !== "final");
 }
-function gameHeader(g) {
-  // result if finished, otherwise home-side win probability
-  const sub = g.status === "final" ? (g.winner || "?")
-    : `${g.home} ${pct(g.p_home)}` + (g.live ? " LIVE" : "");
-  return `<th>${g.name}<small>${sub}</small></th>`;
+function colCls(g) {
+  return g.status === "final" ? "g-fin" : g.status === "in_progress" ? "g-live" : "g-pre";
 }
-function pickCell(g, pick) {
-  if (!pick) return `<td class="pick">–</td>`;
-  let cls = "pick", sty = "";
+function colClasses(cols) {
+  // status class per column + group boundary where the status changes
+  return cols.map((x, j) =>
+    colCls(x.g) + (j > 0 && colCls(cols[j - 1].g) !== colCls(x.g) ? " grp" : ""));
+}
+function gameHeader(g, cls) {
+  // stacked road/home, matching the live odds table's narrow columns
+  const [road, home] = g.name.split("@");
+  return `<th class="${cls}">${road}<br>${home}</th>`;
+}
+function pickCell(g, pick, xcls) {
+  if (!pick) return `<td class="pick ${xcls}">–</td>`;
+  let cls = "pick " + xcls, sty = "";
   if (g.status === "final" && g.winner) cls += pick === g.winner ? " ok" : " bad";
   else if (g.status === "in_progress" && g.p_home != null) {
     // live: shade by the pick's current win probability; the gray base fades
@@ -85,8 +92,10 @@ function renderLive(d) {
   const when = new Date(d.updated).toLocaleString([], {weekday: "short", hour: "2-digit", minute: "2-digit"});
   $("sub").textContent = `Week ${d.week} · $${d.pot} pot ($${d.payouts.join(" / $")}) · updated ${when}`;
   const cols = $("showPicks").checked ? gameCols(d) : [];
+  const ccls = colClasses(cols);
   document.querySelector("#tbl thead tr").innerHTML =
-    `<th class="name">Entry</th><th>W</th><th>TB</th>` + cols.map(x => gameHeader(x.g)).join("") +
+    `<th class="name">Entry</th><th>W</th><th>TB</th>` +
+    cols.map((x, j) => gameHeader(x.g, ccls[j])).join("") +
     (cols.length ? `<th>TB</th><th>W</th>` : "");
   const tb = document.querySelector("#tbl tbody");
   tb.innerHTML = "";
@@ -95,7 +104,7 @@ function renderLive(d) {
   for (const e of rows) {
     const tr = document.createElement("tr");
     tr.innerHTML = `<td class="name">${e.handle}</td><td>${e.wins}</td><td>${e.tb ?? "–"}</td>` +
-      cols.map(x => pickCell(x.g, e.picks ? e.picks[x.i] : null)).join("") +
+      cols.map((x, j) => pickCell(x.g, e.picks ? e.picks[x.i] : null, ccls[j])).join("") +
       (cols.length ? `<td>${e.tb ?? "–"}</td><td>${e.wins}</td>` : "");
     tb.appendChild(tr);
   }
@@ -106,7 +115,7 @@ function renderFinal(d) {
   const cols = $("showPicks").checked ? gameCols(d) : [];
   document.querySelector("#tbl thead tr").innerHTML =
     `<th>Place</th><th class="name">Entry</th><th>W-L</th><th>TB</th><th>TB diff</th>` +
-    cols.map(x => gameHeader(x.g)).join("") + `<th>$ won</th>`;
+    cols.map(x => gameHeader(x.g, "")).join("") + `<th>$ won</th>`;
   const tb = document.querySelector("#tbl tbody");
   tb.innerHTML = "";
   for (const e of d.entries) {
@@ -114,7 +123,7 @@ function renderFinal(d) {
     if (e.won) tr.className = "money";
     tr.innerHTML = `<td>${e.place ?? "–"}</td><td class="name">${e.handle}</td>` +
       `<td>${e.wins}-${e.losses}</td><td>${e.tb ?? "–"}</td><td>${e.td ?? "–"}</td>` +
-      cols.map(x => pickCell(x.g, e.picks ? e.picks[x.i] : null)).join("") +
+      cols.map(x => pickCell(x.g, e.picks ? e.picks[x.i] : null, "")).join("") +
       `<td>${e.won ? "$" + e.won.toFixed(2) : "–"}</td>`;
     tb.appendChild(tr);
   }
