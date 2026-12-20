@@ -61,6 +61,19 @@ def fetch_week() -> tuple[int, list[dict]]:
     return week, games
 
 
+def keep_order(games: list[dict], old_games: list[dict]) -> list[dict]:
+    """Keep the week's established game order. ESPN sorts its scoreboard
+    by state (live first), so games sharing a kickoff time come back in a
+    different order from one fetch to the next (2026-12-20: the 1 PM block
+    reshuffled at 21:58 CET, moving the standings columns and starving the
+    replay series). Once a week's snapshot exists, its order wins; games
+    new to the schedule go at the end, by kickoff."""
+    pos = {g["gid"]: i for i, g in enumerate(old_games)}
+    if not pos:
+        return games
+    return sorted(games, key=lambda g: (pos.get(g["gid"], len(pos)), g["startsAt"]))
+
+
 def slate_reveal(games: list[dict]) -> datetime:
     """The moment every pick and tiebreaker guess becomes public: 10:00 AM
     Pacific on the week's main game day (the day, in Pacific time, with the
@@ -192,6 +205,7 @@ def main() -> None:
     if SNAP.exists():
         old = json.loads(SNAP.read_text())
     frozen = {g["gid"]: g for g in old.get("games", [])} if old.get("week") == week else {}
+    games = keep_order(games, old.get("games", []) if old.get("week") == week else [])
 
     out_games = []
     for g in games:

@@ -265,26 +265,32 @@ def _append_history(data: dict, games: list[dict]) -> None:
     hist = None
     if path.exists():
         hist = json.loads(path.read_text())
-        if hist.get("entries") != handles or hist.get("games") != names:
+        if hist.get("entries") != handles or set(hist.get("games", [])) != set(names):
             return  # roster/schedule drift mid-week; don't corrupt the series
         if hist["rows"] and hist["rows"][-1]["t"] == _round_tick(data["updated"]):
             return
     if hist is None:
         hist = {"week": data["week"], "payouts": data["payouts"],
                 "entries": handles, "games": names, "rows": []}
+    # the series keeps the column order it started with; data.json's order
+    # can change mid-week (ESPN reshuffles same-kickoff games, 2026-12-20),
+    # so map every per-game value through the names instead of by position
+    col = {n: i for i, n in enumerate(names)}
+    order = [col[n] for n in hist["games"]]
     by = {e["handle"]: e for e in data["entries"]}
     # picks/tb keep revealing (and can be re-imported) during the week; mirror
     # the current public data.json every tick instead of freezing the first copy
-    hist["picks"] = [by[h]["picks"] for h in handles]
+    hist["picks"] = [[by[h]["picks"][i] for i in order] for h in handles]
     hist["tb"] = [by[h].get("tb") for h in handles]
+    cells = [[g.get("rs"), g.get("hs"), dg["p_home"],
+              2 if dg["status"] == "final" else 1 if dg["status"] == "in_progress" else 0]
+             for g, dg in zip(games, data["games"])]
     hist["rows"].append({
         "t": _round_tick(data["updated"]),
         "w": [by[h]["wins"] for h in handles],
         "ev": [by[h]["ev"] for h in handles],
         "p1": [by[h]["p_place"][0] for h in handles],
-        "g": [[g.get("rs"), g.get("hs"), dg["p_home"],
-               2 if dg["status"] == "final" else 1 if dg["status"] == "in_progress" else 0]
-              for g, dg in zip(games, data["games"])],
+        "g": [cells[i] for i in order],
     })
     path.write_text(json.dumps(hist))
 
@@ -298,16 +304,18 @@ def _append_final_history(data: dict, games: list[dict]) -> None:
     if hist.get("settled"):
         return
     by = {e["handle"]: e for e in data["entries"]}
-    if (set(by) != set(hist["entries"])
-            or [g["name"] for g in data["games"]] != hist["games"]):
+    names = [g["name"] for g in data["games"]]
+    if set(by) != set(hist["entries"]) or set(names) != set(hist["games"]):
         return
+    col = {n: i for i, n in enumerate(names)}
+    order = [col[n] for n in hist["games"]]  # series order, see _append_history
     won1 = lambda e: str(e.get("place")) in ("1", "T1")
     hist["rows"].append({
         "t": _round_tick(data["updated"]),
         "w": [by[h]["wins"] for h in hist["entries"]],
         "ev": [by[h]["won"] for h in hist["entries"]],
         "p1": [1.0 if won1(by[h]) else 0.0 for h in hist["entries"]],
-        "g": [[g.get("rs"), g.get("hs"), None, 2] for g in games],
+        "g": [[games[i].get("rs"), games[i].get("hs"), None, 2] for i in order],
     })
     hist["settled"] = True
     path.write_text(json.dumps(hist))
