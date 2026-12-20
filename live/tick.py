@@ -368,11 +368,19 @@ def next_action() -> int:
         return 0
     if (ROOT / f"week_{snap['week']}.json").exists():
         return -1
+    now = _now()
+    if snap.get("all_locked") and sum(1 for e in snap["entries"] if e["picks"]) <= 1:
+        # slate just locked but the sheet still holds (almost) no ballots: the
+        # post-lock import is landing any minute (Sunday 19:03 CET, give or
+        # take). Poll briefly instead of napping toward the next kickoff
+        # (2026-12-20: a 15-min nap started at 19:00, import at 19:03).
+        locks = [_iso(g["lockAt"]) for g in snap["games"] if g.get("lockAt")]
+        if locks and now - max(locks) <= timedelta(hours=2):
+            return 90
     # unlike the Splash-fed variant, there is no snapshot *push* to start a
     # window: a run must be able to sleep toward the next moment anything
     # becomes visible — a game's reveal (lockAt, when its picks publish) or
     # 45 min before a kickoff, whichever applies
-    now = _now()
     pending = []
     for g in snap["games"]:
         if not g.get("locked") and g.get("lockAt") and _iso(g["lockAt"]) > now:
