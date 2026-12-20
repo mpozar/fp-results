@@ -294,18 +294,24 @@ function renderTable() {
     const [road, home] = name.split("@");
     return rs > hs ? road : hs > rs ? home : "TIE";
   });
+  // column order at this moment: finished games first, then live, then
+  // upcoming (kickoff order within each group), so a game moves to the
+  // front once it completes
+  const rank = gi => r.g[gi][3] === 2 ? 0 : r.g[gi][3] === 1 ? 1 : 2;
+  const cols = hist.games.map((n, gi) => gi).sort((a, b) => rank(a) - rank(b) || a - b);
   // status class per column + group boundary where the status changes
-  const gcls = hist.games.map((n, gi) =>
+  const gcls = cols.map((gi, j) =>
     (r.g[gi][3] === 1 ? " g-live" : "") +
-    (gi > 0 && r.g[gi - 1][3] !== r.g[gi][3] ? " grp" : ""));
+    (j > 0 && r.g[cols[j - 1]][3] !== r.g[gi][3] ? " grp" : ""));
   document.querySelector("#tbl thead tr").innerHTML =
     `<th>#</th><th class="name">Entry</th><th>W</th>` +
-    (showP ? hist.games.map((n, gi) => `<th class="pk${gcls[gi]}">${n.split("@").join("<br>")}</th>`).join("") : "") +
+    (showP ? cols.map((gi, j) => `<th class="pk${gcls[j]}">${hist.games[gi].split("@").join("<br>")}</th>`).join("") : "") +
     `<th>TB</th><th>E$</th><th>P(1st)</th>`;
   const order = hist.entries.map((h, i) => i).sort((a, b) => r.ev[b] - r.ev[a] || r.w[b] - r.w[a]);
   document.querySelector("#tbl tbody").innerHTML = order.map(i => {
-    const picks = showP ? hist.picks[i].map((p, gi) => {
-      let cls = "pk" + gcls[gi], sty = "";
+    const picks = showP ? cols.map((gi, j) => {
+      const p = hist.picks[i][gi];
+      let cls = "pk" + gcls[j], sty = "";
       const [, , wp, st] = r.g[gi];
       if (p && win[gi] && win[gi] !== "TIE") cls += p === win[gi] ? " ok" : " bad";
       else if (p && st === 1 && wp != null) {
